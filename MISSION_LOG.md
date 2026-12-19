@@ -164,3 +164,30 @@ PETRUCHI'`
    Dividing by the square root of the head size keeps the variance of the dot-product scores stable as the vectors get wider; without scaling, large scores push softmax into extreme saturation where gradients vanish and training becomes unstable.
 3. **Why must the mask be applied before softmax?**
    Replacing future scores with `-inf` before softmax guarantees that `exp(-inf) = 0`, so forbidden future positions receive strictly zero weight and all remaining probability mass is normalized to sum to 1 across only the permitted past and current positions.
+
+---
+
+## Mission 06 · Assemble the Transformer
+
+### Checkpoint Evidence
+    Logits shape: torch.Size([32, 64, 65])
+    Initial loss: 4.34304141998291
+    Parameters: 816,705
+    Mission 6 checkpoint passed.
+
+### Experiment
+* **What I changed / tested:** Instantiated `GPTLanguageModel` with `1`, `2`, and `4` Transformer layers (keeping `n_embd=128`, `num_heads=4`, `BLOCK_SIZE=64`) and broke down the parameter counts by component without training.
+* **What I expected:** Only the stacked Transformer blocks would grow with depth, while the embedding tables and final output head would stay constant.
+* **What actually happened:**
+  * **1 Layer:** Total `223,041` | Embeddings `16,512` | Blocks `197,888` | Final LN+Head `8,641`
+  * **2 Layers:** Total `420,929` | Embeddings `16,512` | Blocks `395,776` | Final LN+Head `8,641`
+  * **4 Layers:** Total `816,705` | Embeddings `16,512` | Blocks `791,552` | Final LN+Head `8,641`
+* **Interpretation:** Only the `Blocks` parameter count scales with depth, adding exactly `197,888` parameters per layer (`1x -> 2x -> 4x`), while the embeddings and final projection head remain fixed. The **4-layer model will train the most slowly** because each forward and backward pass must run sequentially through 4x as many attention and feed-forward layers, requiring nearly 4x the matrix multiplications and storing 4x the intermediate activations for backpropagation.
+
+### Comprehension Questions
+1. **Why does one attention head need multiple heads (multi-head attention)?**
+   A single attention head computes only one weighted average of past positions per step. Multiple independent heads let the model look for several different kinds of relationships at the same position simultaneously (for example, local spelling patterns in one head and speaker formatting or punctuation in another) before mixing their outputs together.
+2. **What is the role of the feed-forward layer compared to attention?**
+   Attention is for **communication**—moving and mixing information *between* different positions in the sequence. The feed-forward layer is for **computation**—applying non-linear transformations (via ReLU) *within* each individual position so the model can process what it gathered from attention.
+3. **What is the purpose of residual connections?**
+   Residual connections (`x = x + layer(x)`) add each sub-layer's update back onto its original input rather than replacing it. This lets each position preserve existing information across deep stacks and gives gradients a direct, unobstructed highway during backpropagation so deeper networks train reliably.

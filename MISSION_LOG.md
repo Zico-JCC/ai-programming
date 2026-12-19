@@ -70,3 +70,45 @@ PETRUCHI'`
    It means the translation is not reversible and information has been lost before training has even started. Any mismatch breaks the mapping between the model's numerical world and readable text.
 3. **What does `BLOCK_SIZE` control, and what does `BATCH_SIZE` control?**
    `BLOCK_SIZE` controls the context length—how many consecutive characters are in each training sequence. `BATCH_SIZE` controls how many independent sequences are stacked together and processed in parallel during a single forward and backward pass.
+
+---
+
+## Mission 03 · Make It Speak Badly
+
+### Checkpoint Evidence
+    === BEFORE TRAINING ===
+    JFbHnk'afXXehDy'PnZ-gF$'uYGUddXRtRSqTEXSP!:xckJXu!BjZKImJXY-j$S3QKpRpOwisCbcIoITP,Sq-gGRpPsAUttu3WGJcoiy;iqKoTM
+
+    === TRAINING LOSS ===
+    Step    0 | loss: 4.7426
+    Step  300 | loss: 2.6575
+    Step  600 | loss: 2.4803
+    Step  900 | loss: 2.4350
+    Step 1200 | loss: 2.4552
+    Step 1500 | loss: 2.4773
+
+    === AFTER TRAINING (1500 steps) ===
+    I
+    O: asafete tis, te othut mod thand he, preckn,
+
+    Henthim, achishelapinisers we s, oreanotstheluprt, o y;
+    I adeve d tlat mang yofowhas
+
+    Thind.
+    UCESer
+
+### Experiment
+* **What I changed / tested:** Trained one bigram model for `20` steps and a second for `500` steps, then generated 150 characters from both using the same prompt (`"First Citizen:\n"`) and random seed (`99`).
+* **What I expected:** At 20 steps the output should still look mostly random, while at 500 steps it should show more realistic spacing, punctuation, and common English character pairs.
+* **What actually happened:**
+  * **20 steps (final loss: `4.4465`):** Almost uniform noise—dense strings of mixed-case letters and rare symbols (`R:g:.ykrgYNXuvWN.LBSBNYW:V&iv?jnQb.P`, `;;;`, `$`, `&`) with almost no spaces or line breaks.
+  * **500 steps (final loss: `2.5651`):** Loss dropped nearly 2 full points. Real word-like spacing and line breaks appeared (`IZA:\n\n`, `A:\n`), punctuation landed at the ends of phrases (`rore!`, `An.`), and common English letter combinations emerged (`an`, `ber`, `winth`, `My`, `ethe`, `hany`, `herertt`), though rare symbols like `$` and `&` still slipped in occasionally.
+* **Interpretation:** Even a lookup table that only sees one character at a time can learn local transition probabilities (like vowels following consonants, spaces after short words, and colons followed by newlines), but it hits a ceiling around loss `~2.45` because it has no memory of earlier context.
+
+### Comprehension Questions
+1. **Why build a bigram model first when we know it will be bad?**
+   It builds and verifies the entire training and generation pipeline—batches, logits, cross-entropy loss, backpropagation, optimizer updates, and autoregressive sampling—on the simplest possible architecture. It also exposes the exact limitation (lack of context) that the rest of the Transformer is designed to solve.
+2. **What are logits?**
+   Logits are the model's raw, unnormalized prediction scores for every token in the vocabulary. They can be negative or greater than 1; the largest logit corresponds to the character the model currently favors most before softmax converts them into probabilities.
+3. **What are the five important actions in the training loop?**
+   (1) Sample a batch of inputs and targets, (2) run the forward pass to compute logits and cross-entropy loss, (3) clear old gradients (`zero_grad`), (4) run the backward pass (`loss.backward()`) to compute gradients via the chain rule, and (5) update the model's parameters with the optimizer (`optimizer.step()`).

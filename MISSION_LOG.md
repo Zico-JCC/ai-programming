@@ -112,3 +112,30 @@ PETRUCHI'`
    Logits are the model's raw, unnormalized prediction scores for every token in the vocabulary. They can be negative or greater than 1; the largest logit corresponds to the character the model currently favors most before softmax converts them into probabilities.
 3. **What are the five important actions in the training loop?**
    (1) Sample a batch of inputs and targets, (2) run the forward pass to compute logits and cross-entropy loss, (3) clear old gradients (`zero_grad`), (4) run the backward pass (`loss.backward()`) to compute gradients via the chain rule, and (5) update the model's parameters with the optimizer (`optimizer.step()`).
+
+---
+
+## Mission 04 · Give It a Memory
+
+### Checkpoint Evidence
+    token IDs:       torch.Size([32, 64])
+    token vectors:   torch.Size([32, 64, 64])
+    context vectors: torch.Size([32, 64, 64])
+    logits:          torch.Size([32, 64, 65])
+    Mission 4 checkpoint passed.
+
+### Experiment
+* **What I changed / tested:** Replaced the lower-triangular causal averaging matrix with an identity matrix (`torch.eye`), removing all communication between positions so only the current token vector moves forward, and trained both for 800 steps.
+* **What I expected:** Causal averaging might help by providing earlier context, or it might dilute the current character because every past position receives an equal weight.
+* **What actually happened:**
+  * **Causal Averaging (final loss: `3.1719`):** Higher loss and noisier output (`ct aeafnte ti'hnTeg tdua md hhaanloek,eptecsn,uehe t mego-`).
+  * **Identity Matrix / No Context (final loss: `2.5232`):** Significantly lower loss (~0.65 lower) and cleaner bigram-like output (`I\nO: as; nte tishere othutome tharnd he, preckn,`).
+* **Interpretation:** Equal-weight causal averaging dilutes the immediately preceding character with every earlier character in the 64-character window. The identity matrix preserves the current character undiluted (acting like a bigram model). This demonstrates that simply sharing past information isn't enough—the model needs data-dependent weights (attention) to decide *which* earlier characters actually matter.
+
+### Comprehension Questions
+1. **Why is a token ID not enough—why do we need embeddings?**
+   Token IDs are arbitrary integer addresses; character 20 is not "twice as meaningful" as character 10. Embeddings map each ID to a learnable vector of continuous numbers so the model can adjust coordinates during training to represent meaningful relationships between characters.
+2. **Why is position information necessary? (Think about "dog bites man" vs. "man bites dog")**
+   Token embeddings give every occurrence of a character the exact same vector regardless of where it appears. Without positional embeddings, the model has no way to distinguish word order—sequences with the same characters in different orders ("was" vs. "saw", or "dog bites man" vs. "man bites dog") would look identical.
+3. **What does the lower-triangular matrix enforce?**
+   It enforces causality: each position can only gather information from itself and earlier positions, while all future positions are zeroed out so the model cannot cheat by peeking at upcoming characters.

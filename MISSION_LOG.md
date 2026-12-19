@@ -12,33 +12,24 @@
     Mission 1 passed.
 
 ### Experiment
-* **What I changed / tested:** Sampled three 120-character slices from different positions in Tiny Shakespeare—start (`0.0`, index `0`), middle (`0.5`, index `557697`), and the validation boundary (`0.9`, index `1003854`).
-* **What I expected:** Consistent play-script formatting throughout the file with dialogue, speaker labels, and punctuation.
+* **What I tested:** Printed three 120-character chunks from different spots in the Tiny Shakespeare file: the very beginning (`0.0`, index `0`), the middle (`0.5`, index `557697`), and right where the validation split starts (`0.9`, index `1003854`).
+* **What I expected:** Regular play-script formatting all the way through, with character names, dialogue, and normal punctuation.
 * **What actually happened:**
   * **Fraction 0.0:** `'First Citizen:\nBefore we proceed any further, hear me speak.\n\nAll:\nSpeak, speak.\n\nFirst Citizen:\nYou are all resolved ra'`
   * **Fraction 0.5:** `" flattering truth of sleep,\nMy dreams presage some joyful news at hand:\nMy bosom's lord sits lightly in his throne;\nAnd "`
-  * **Fraction 0.9:** `'?
-
-GREMIO:
-Good morrow, neighbour Baptista.
-
-BAPTISTA:
-Good morrow, neighbour Gremio.
-God save you, gentlemen!
-
-PETRUCHI'`
-* **Interpretation:** Several structural patterns stand out that a character-level model can learn:
-  * **Speaker labels & line breaks:** Dialogue turns are separated by double newlines (`\n\n`), and speaker names end with a colon followed by a single newline (`:\n`).
-  * **Capitalization shifts:** Speaker names are Title Case at `0.0` (`First Citizen:`) but ALL CAPS at `0.9` (`GREMIO:`, `BAPTISTA:`), showing slight formatting inconsistency across plays. In the verse section (`0.5`), every new line begins with a capital letter.
-  * **Punctuation & repetition:** The text contains colons, semicolons, apostrophes, question marks, exclamation marks, and repeated phrases (`Speak, speak.`, `Good morrow, neighbour...`).
+  * **Fraction 0.9:** `'?\n\nGREMIO:\nGood morrow, neighbour Baptista.\n\nBAPTISTA:\nGood morrow, neighbour Gremio.\nGod save you, gentlemen!\n\nPETRUCHI'`
+* **Takeaway:** Even in three short slices, there are clear patterns a character-level model can pick up on:
+  * **Formatting:** Double line breaks (`\n\n`) separate different speakers, and speaker names end with a colon and a newline (`:\n`).
+  * **Capitalization:** The formatting isn't 100% consistent across plays—at the start it's Title Case (`First Citizen:`), while near the end it switches to ALL CAPS (`GREMIO:`, `BAPTISTA:`). In the poetic section (`0.5`), every new line starts with a capital letter.
+  * **Punctuation and repetition:** Lots of standard punctuation (`:`, `;`, `'`, `?`, `!`) and repeated phrases like `Speak, speak.` and `Good morrow, neighbour`.
 
 ### Comprehension Questions
 1. **What is the model's training objective?**
-   The model's objective is next-character prediction: given the sequence of characters that has already appeared, it learns to predict the single character that comes immediately next.
+   Next-character prediction. Given a string of characters that already happened, the model tries to guess the single character that comes right after.
 2. **Which split changes the weights?**
-   Only the training split (the first 90% of the dataset, `1,003,854` characters) is used to compute gradients and update the model's weights.
+   Only the training split (the first 90%, or `1,003,854` characters). That's the only data used to calculate gradients and update the weights.
 3. **Why keep validation separate?**
-   Keeping the final 10% (`111,540` characters) held out lets us evaluate how well the model predicts unseen text. Comparing training loss against validation loss warns us if the model is memorizing or becoming too specialized to its training passages rather than generalizing.
+   Holding out the last 10% (`111,540` characters) lets us test the model on text it has never seen. If training loss keeps dropping but validation loss stops improving, we know the model is just memorizing the training text instead of actually learning general patterns.
 
 ---
 
@@ -52,8 +43,8 @@ PETRUCHI'`
     Mission 2 passed.
 
 ### Experiment
-* **What I changed / tested:** Changed `BLOCK_SIZE` from `8` to `64` while keeping `BATCH_SIZE = 32` and inspected the vocabulary size, tensor shapes, and decoded first row (`x[0]` and `y[0]`).
-* **What I expected:** The sequence length in each batch would grow from 8 characters to 64 characters, while the vocabulary size would remain unchanged.
+* **What I tested:** Changed `BLOCK_SIZE` from `8` to `64` (keeping `BATCH_SIZE = 32`) and checked the vocabulary size, batch tensor shapes, and the first decoded example (`x[0]` and `y[0]`).
+* **What I expected:** Each training example would get longer (from 8 characters to 64), while the vocabulary size would stay the same.
 * **What actually happened:**
   * **`BLOCK_SIZE = 8`:** `vocab_size: 65`, `xb shape: (32, 8)`
     * `x[0]: "ns.\nI'll"`
@@ -61,15 +52,15 @@ PETRUCHI'`
   * **`BLOCK_SIZE = 64`:** `vocab_size: 65`, `xb shape: (32, 64)`
     * `x[0]: 'both are ready in their offices,\nAt any time, to grace my strata'`
     * `y[0]: 'oth are ready in their offices,\nAt any time, to grace my stratag'`
-* **Interpretation:** `BLOCK_SIZE` controls the maximum context window the model is allowed to see for each example, shifting the tensor shape from `(32, 8)` to `(32, 64)`. It has no effect on the vocabulary (`65` unique characters), because the vocabulary is determined solely by the distinct symbols present in Tiny Shakespeare.
+* **Takeaway:** `BLOCK_SIZE` only changes how much text the model sees at once—moving the batch shape from `(32, 8)` to `(32, 64)`. It doesn't touch `vocab_size` (`65`), because that only depends on how many unique characters exist in Tiny Shakespeare.
 
 ### Comprehension Questions
 1. **Why do we use character tokens instead of words or subwords in this project?**
-   Using one character per token keeps the vocabulary very small (65 symbols) and makes the text-to-number translation transparent. It also forces the model to learn spelling, spacing, and words from scratch rather than being handed complete words upfront.
+   Character tokens keep the vocabulary tiny (just 65 symbols) and make it easy to see how text gets turned into numbers. It also forces the model to learn spelling, spacing, and words from scratch.
 2. **What does it mean if `encode -> decode` changes the phrase?**
-   It means the translation is not reversible and information has been lost before training has even started. Any mismatch breaks the mapping between the model's numerical world and readable text.
+   It means the conversion isn't reversible and we're losing or scrambling data before training even starts. If you can't get the exact original text back, the model's inputs and outputs won't match up properly.
 3. **What does `BLOCK_SIZE` control, and what does `BATCH_SIZE` control?**
-   `BLOCK_SIZE` controls the context length—how many consecutive characters are in each training sequence. `BATCH_SIZE` controls how many independent sequences are stacked together and processed in parallel during a single forward and backward pass.
+   `BLOCK_SIZE` is the context window—how many characters in a row are in each chunk. `BATCH_SIZE` is how many separate chunks we process at the same time in a single training step.
 
 ---
 
@@ -98,20 +89,20 @@ PETRUCHI'`
     UCESer
 
 ### Experiment
-* **What I changed / tested:** Trained one bigram model for `20` steps and a second for `500` steps, then generated 150 characters from both using the same prompt (`"First Citizen:\n"`) and random seed (`99`).
-* **What I expected:** At 20 steps the output should still look mostly random, while at 500 steps it should show more realistic spacing, punctuation, and common English character pairs.
+* **What I tested:** Trained one bigram model for `20` steps and another for `500` steps, then generated 150 characters from both using the same prompt (`"First Citizen:\n"`) and seed (`99`).
+* **What I expected:** At 20 steps it should still be mostly garbage, while at 500 steps it should start picking up normal spacing, punctuation, and common letter pairs.
 * **What actually happened:**
-  * **20 steps (final loss: `4.4465`):** Almost uniform noise—dense strings of mixed-case letters and rare symbols (`R:g:.ykrgYNXuvWN.LBSBNYW:V&iv?jnQb.P`, `;;;`, `$`, `&`) with almost no spaces or line breaks.
-  * **500 steps (final loss: `2.5651`):** Loss dropped nearly 2 full points. Real word-like spacing and line breaks appeared (`IZA:\n\n`, `A:\n`), punctuation landed at the ends of phrases (`rore!`, `An.`), and common English letter combinations emerged (`an`, `ber`, `winth`, `My`, `ethe`, `hany`, `herertt`), though rare symbols like `$` and `&` still slipped in occasionally.
-* **Interpretation:** Even a lookup table that only sees one character at a time can learn local transition probabilities (like vowels following consonants, spaces after short words, and colons followed by newlines), but it hits a ceiling around loss `~2.45` because it has no memory of earlier context.
+  * **20 steps (final loss: `4.4465`):** Pretty much random noise—strings of mixed-case letters and weird symbols (`R:g:.ykrgYNXuvWN.LBSBNYW:V&iv?jnQb.P`, `;;;`, `$`, `&`) with barely any spaces.
+  * **500 steps (final loss: `2.5651`):** Loss dropped almost 2 full points. Normal spacing and line breaks showed up (`IZA:\n\n`, `A:\n`), punctuation landed at the ends of words (`rore!`, `An.`), and common English letter pairs appeared (`an`, `ber`, `winth`, `My`, `ethe`), though a few stray symbols like `$` and `&` still popped up.
+* **Takeaway:** A simple lookup table that only looks at one character at a time can learn basic letter-to-letter habits (like spaces, newlines after colons, and common vowel/consonant pairs), but it hits a wall around loss `~2.45` because it has zero memory of anything before the last character.
 
 ### Comprehension Questions
 1. **Why build a bigram model first when we know it will be bad?**
-   It builds and verifies the entire training and generation pipeline—batches, logits, cross-entropy loss, backpropagation, optimizer updates, and autoregressive sampling—on the simplest possible architecture. It also exposes the exact limitation (lack of context) that the rest of the Transformer is designed to solve.
+   It lets us build and test the whole training and generation pipeline—batches, logits, loss, backprop, optimizer, and sampling—on the simplest model possible. It also gives us a clear baseline so we can see why adding context matters later.
 2. **What are logits?**
-   Logits are the model's raw, unnormalized prediction scores for every token in the vocabulary. They can be negative or greater than 1; the largest logit corresponds to the character the model currently favors most before softmax converts them into probabilities.
+   Logits are the raw scores the model outputs for every character in the vocabulary before we convert them into probabilities with softmax. They can be positive or negative, and the highest logit is the model's top guess.
 3. **What are the five important actions in the training loop?**
-   (1) Sample a batch of inputs and targets, (2) run the forward pass to compute logits and cross-entropy loss, (3) clear old gradients (`zero_grad`), (4) run the backward pass (`loss.backward()`) to compute gradients via the chain rule, and (5) update the model's parameters with the optimizer (`optimizer.step()`).
+   (1) Grab a batch of inputs and targets, (2) run the forward pass to get logits and loss, (3) clear out old gradients with `zero_grad`, (4) run `loss.backward()` to calculate new gradients, and (5) update the weights with `optimizer.step()`.
 
 ---
 
@@ -125,20 +116,20 @@ PETRUCHI'`
     Mission 4 checkpoint passed.
 
 ### Experiment
-* **What I changed / tested:** Replaced the lower-triangular causal averaging matrix with an identity matrix (`torch.eye`), removing all communication between positions so only the current token vector moves forward, and trained both for 800 steps.
-* **What I expected:** Causal averaging might help by providing earlier context, or it might dilute the current character because every past position receives an equal weight.
+* **What I tested:** Swapped out the lower-triangular causal averaging matrix for an identity matrix (`torch.eye`), which stops positions from talking to each other, and trained both versions for 800 steps.
+* **What I expected:** Causal averaging might help because it gives the model past context, or it might hurt by blurring everything together since every past character gets the exact same weight.
 * **What actually happened:**
-  * **Causal Averaging (final loss: `3.1719`):** Higher loss and noisier output (`ct aeafnte ti'hnTeg tdua md hhaanloek,eptecsn,uehe t mego-`).
-  * **Identity Matrix / No Context (final loss: `2.5232`):** Significantly lower loss (~0.65 lower) and cleaner bigram-like output (`I\nO: as; nte tishere othutome tharnd he, preckn,`).
-* **Interpretation:** Equal-weight causal averaging dilutes the immediately preceding character with every earlier character in the 64-character window. The identity matrix preserves the current character undiluted (acting like a bigram model). This demonstrates that simply sharing past information isn't enough—the model needs data-dependent weights (attention) to decide *which* earlier characters actually matter.
+  * **Causal Averaging (final loss: `3.1719`):** Worse loss and messier text (`ct aeafnte ti'hnTeg tdua md hhaanloek,eptecsn,uehe t mego-`).
+  * **Identity Matrix / No Context (final loss: `2.5232`):** Much lower loss (about 0.65 better) and cleaner bigram-style text (`I\nO: as; nte tishere othutome tharnd he, preckn,`).
+* **Takeaway:** Averaging all previous characters equally actually drowns out the most important character—the one right before the prediction. The identity matrix leaves the current character untouched (basically acting like a bigram model). This shows why we need attention in Mission 05: the model needs to learn *which* past characters to pay attention to instead of treating them all the same.
 
 ### Comprehension Questions
 1. **Why is a token ID not enough—why do we need embeddings?**
-   Token IDs are arbitrary integer addresses; character 20 is not "twice as meaningful" as character 10. Embeddings map each ID to a learnable vector of continuous numbers so the model can adjust coordinates during training to represent meaningful relationships between characters.
+   Token IDs are just arbitrary numbers; character 20 isn't "twice as big" as character 10. Embeddings turn each ID into a list of learnable numbers (a vector) that the model can adjust during training to capture how characters relate to each other.
 2. **Why is position information necessary? (Think about "dog bites man" vs. "man bites dog")**
-   Token embeddings give every occurrence of a character the exact same vector regardless of where it appears. Without positional embeddings, the model has no way to distinguish word order—sequences with the same characters in different orders ("was" vs. "saw", or "dog bites man" vs. "man bites dog") would look identical.
+   Without positional embeddings, a character gets the exact same vector no matter where it shows up in the sequence. The model wouldn't know the order of the letters, so "was" and "saw" (or "dog bites man" and "man bites dog") would look the same.
 3. **What does the lower-triangular matrix enforce?**
-   It enforces causality: each position can only gather information from itself and earlier positions, while all future positions are zeroed out so the model cannot cheat by peeking at upcoming characters.
+   It keeps the model from cheating. Each position can only look at itself and earlier positions, while everything in the future is zeroed out.
 
 ---
 
@@ -150,20 +141,20 @@ PETRUCHI'`
     (Heatmap rendered strictly lower-triangular, confirming no future leakage.)
 
 ### Experiment
-* **What I changed / tested:** Temporarily removed the lower-triangular causal mask (`causal=False`) from the self-attention head and inspected the resulting attention heatmap and upper-triangle weight sum.
-* **What I expected:** The code would still run without shape errors, but attention weights would spread across the entire grid—including future positions above the diagonal.
-* **What actually happened:** The code ran cleanly, the heatmap filled across the entire 16x16 grid, and the upper-triangle weight sum jumped from `0.000000` to `7.3902`.
-* **Interpretation:** Removing the mask lets every token attend directly to future tokens—the exact answers it is supposed to predict. During training, a model with future leakage would achieve an artificially low loss by cheating, then fail completely during generation when future characters don't exist yet. This proves that a low loss alone does not validate a language-model setup.
+* **What I tested:** Turned off the causal mask (`causal=False`) in the self-attention head and checked both the heatmap and the sum of the weights in the upper triangle.
+* **What I expected:** The code would still run without throwing an error, but attention weights would spill into the upper half of the grid (future positions).
+* **What actually happened:** It ran with no errors, the heatmap filled in the whole 16x16 square, and the upper-triangle weight sum jumped from `0.000000` to `7.3902`.
+* **Takeaway:** Without the mask, every character can look ahead at the exact answers it's supposed to predict. During training, the loss would look great because the model is cheating, and then it would completely fall apart during generation when there are no future characters to peek at. A low loss by itself doesn't mean the setup is actually working.
 
 ### Comprehension Questions
 1. **What are query, key, and value in one sentence each?**
-   * **Query:** A learned vector representing what the current position is looking for from other positions.
-   * **Key:** A learned vector representing what each source position contains so it can be matched against queries.
-   * **Value:** A learned vector carrying the actual information a source position contributes once it is selected by the attention weights.
+   * **Query:** What the current position is looking for.
+   * **Key:** What each position advertises that it contains, so queries can match against it.
+   * **Value:** The actual information a position passes along once it gets selected.
 2. **Why do we scale the dot products by `head_size ** -0.5`?**
-   Dividing by the square root of the head size keeps the variance of the dot-product scores stable as the vectors get wider; without scaling, large scores push softmax into extreme saturation where gradients vanish and training becomes unstable.
+   Dividing by the square root of `head_size` keeps the dot-product scores from getting too huge as the vectors get larger. If the scores get too extreme, softmax turns into near-1s and near-0s, which kills the gradients and makes training unstable.
 3. **Why must the mask be applied before softmax?**
-   Replacing future scores with `-inf` before softmax guarantees that `exp(-inf) = 0`, so forbidden future positions receive strictly zero weight and all remaining probability mass is normalized to sum to 1 across only the permitted past and current positions.
+   Setting future scores to `-inf` before softmax makes `exp(-inf) = 0`, so future positions get strictly zero weight and the remaining valid positions still add up to 1.
 
 ---
 
@@ -176,21 +167,21 @@ PETRUCHI'`
     Mission 6 checkpoint passed.
 
 ### Experiment
-* **What I changed / tested:** Instantiated `GPTLanguageModel` with `1`, `2`, and `4` Transformer layers (keeping `n_embd=128`, `num_heads=4`, `BLOCK_SIZE=64`) and broke down the parameter counts by component without training.
-* **What I expected:** Only the stacked Transformer blocks would grow with depth, while the embedding tables and final output head would stay constant.
+* **What I tested:** Created `GPTLanguageModel` with `1`, `2`, and `4` Transformer layers (keeping `n_embd=128`, `num_heads=4`, `BLOCK_SIZE=64`) and compared the parameter counts for each part of the model.
+* **What I expected:** Only the Transformer blocks would grow as I added layers, while the embeddings and final output head would stay the same.
 * **What actually happened:**
   * **1 Layer:** Total `223,041` | Embeddings `16,512` | Blocks `197,888` | Final LN+Head `8,641`
   * **2 Layers:** Total `420,929` | Embeddings `16,512` | Blocks `395,776` | Final LN+Head `8,641`
   * **4 Layers:** Total `816,705` | Embeddings `16,512` | Blocks `791,552` | Final LN+Head `8,641`
-* **Interpretation:** Only the `Blocks` parameter count scales with depth, adding exactly `197,888` parameters per layer (`1x -> 2x -> 4x`), while the embeddings and final projection head remain fixed. The **4-layer model will train the most slowly** because each forward and backward pass must run sequentially through 4x as many attention and feed-forward layers, requiring nearly 4x the matrix multiplications and storing 4x the intermediate activations for backpropagation.
+* **Takeaway:** Only the `Blocks` section scales with depth—each extra layer adds exactly `197,888` parameters, while embeddings (`16,512`) and the final layer norm + head (`8,641`) never change. The **4-layer model will train the slowest** because every forward and backward pass has to run through 4x as many attention and feed-forward layers in sequence, which means a lot more matrix math and more activations stored in GPU memory.
 
 ### Comprehension Questions
 1. **Why does one attention head need multiple heads (multi-head attention)?**
-   A single attention head computes only one weighted average of past positions per step. Multiple independent heads let the model look for several different kinds of relationships at the same position simultaneously (for example, local spelling patterns in one head and speaker formatting or punctuation in another) before mixing their outputs together.
+   One head can only focus on one weighted average of past characters at a time. Having multiple heads lets the model look for different patterns at the same time—like local spelling in one head and speaker formatting or punctuation in another—and then combine what they found.
 2. **What is the role of the feed-forward layer compared to attention?**
-   Attention is for **communication**—moving and mixing information *between* different positions in the sequence. The feed-forward layer is for **computation**—applying non-linear transformations (via ReLU) *within* each individual position so the model can process what it gathered from attention.
+   Attention lets different positions talk to each other and share information. The feed-forward layer works on each position individually, running it through a small MLP with ReLU so the model can actually process what it just gathered.
 3. **What is the purpose of residual connections?**
-   Residual connections (`x = x + layer(x)`) add each sub-layer's update back onto its original input rather than replacing it. This lets each position preserve existing information across deep stacks and gives gradients a direct, unobstructed highway during backpropagation so deeper networks train reliably.
+   Residual connections (`x = x + layer(x)`) add a layer's output back to its input instead of overwriting it. That helps preserve earlier information and gives gradients a clean path straight back through the network so deeper models can actually train.
 
 ---
 
@@ -207,22 +198,22 @@ PETRUCHI'`
     Checkpoint saved to tiny_shakespeare_gpt.pt
 
 ### Temperature Comparison
-* **Temperature `0.5` (Conservative):** Produced cleaner spelling, recognizable Shakespearean phrasing, and real names (`"the grace of"`, `"Romeo"`, `"the rest"`), though it leaned toward repetitive loops (`"of do the do"`, `"to for"`).
-* **Temperature `1.5` (Chaotic):** Flattened the probability distribution, introducing creative/invented words (`"nobalk'd"`, `"lapfiish"`, `"Twilt'durors"`), erratic capitalization (`"IfI"`, `"notHer"`), and sudden formatting shifts (`"TAUNTIO:"`).
+* **Temperature `0.5` (Lower / Safer):** Gave cleaner spelling, real words, and actual Shakespeare names (`"the grace of"`, `"Romeo"`, `"the rest"`), but it got a little repetitive (`"of do the do"`, `"to for"`).
+* **Temperature `1.5` (Higher / Chaotic):** Spread out the probabilities so the model took more risks, which led to made-up words (`"nobalk'd"`, `"lapfiish"`, `"Twilt'durors"`), weird capitalization (`"IfI"`, `"notHer"`), and sudden speaker jumps (`"TAUNTIO:"`).
 
 ### Experiment (3-Stage Comparison)
-* **What I changed / tested:** Generated 200 characters from the same prompt (`"First Citizen:\n"`) and seed (`42`) across three models: (1) untrained random Transformer weights, (2) the trained Bigram model, and (3) the trained 4-layer Transformer (3,000 steps, temperature `0.8`).
-* **What I expected:** A clear jump in coherence at each stage—from pure noise, to local character pairs, to recognizable words and play-script structure.
+* **What I tested:** Generated 200 characters from the same prompt (`"First Citizen:\n"`) and seed (`42`) using three models: (1) an untrained Transformer with random weights, (2) the trained Bigram model, and (3) the trained 4-layer Transformer (3,000 steps, temperature `0.8`).
+* **What I expected:** A clear jump in quality at each step—from total gibberish, to rough letter pairs, to recognizable words and play formatting.
 * **What actually happened:**
-  * **1. Random Transformer:** Pure uniform character noise (`dF3u C3aRnXbaDk'CnTmSFT'uaGmddXRaDnq3CkSbY...`).
-  * **2. Trained Bigram:** Learned spacing, line breaks, and common two-letter pairs (`asafete tis, te othut mod thand he`), but could not form multi-word phrases or consistent spelling.
-  * **3. Trained Transformer:** Produced recognizable English words, Shakespearean tone (`York`, `thee`, `resort`, `great`), capitalized verse lines, and punctuation at line endings (`I conse for any them of upon distrike,\nSeep is to her for of York lapt is be well,`).
-* **Interpretation:** Adding positional embeddings, multi-head causal self-attention, feed-forward layers, and residual connections dropped validation loss from `~2.45` (bigram ceiling) down to `1.7712`, enabling the model to track multi-character context and learn spelling, cadence, and script structure from scratch.
+  * **1. Random Transformer:** Total character noise (`dF3u C3aRnXbaDk'CnTmSFT'uaGmddXRaDnq3CkSbY...`).
+  * **2. Trained Bigram:** Picked up spaces, line breaks, and common two-letter pairs (`asafete tis, te othut mod thand he`), but couldn't put together real words or sentences.
+  * **3. Trained Transformer:** Generated real English words, Shakespearean style (`York`, `thee`, `resort`, `great`), capitalized verse lines, and punctuation at the ends of lines (`I conse for any them of upon distrike,\nSeep is to her for of York lapt is be well,`).
+* **Takeaway:** Moving from the bigram lookup table to the full Transformer dropped validation loss from `~2.45` down to `1.7712`. Being able to attend to up to 64 characters of context let the model learn real spelling, rhythm, and script layout from scratch.
 
 ### Comprehension Questions
 1. **Why do we track both training loss and validation loss during training?**
-   Training loss only measures how well the model fits the passages it is actively updating on. Tracking validation loss on held-out text shows whether the model is genuinely generalizing; if validation loss stops dropping or starts rising while training loss keeps falling, the model is overfitting.
+   Training loss only tells you how well the model fits the data it's training on. Validation loss tests it on held-out text so you can tell if it's actually generalizing or just starting to overfit.
 2. **How does temperature affect text generation?**
-   Temperature divides the raw logits before softmax. A low temperature (`< 1.0`) sharpens the distribution so the model heavily favors high-probability characters (safer, cleaner, more repetitive), while a high temperature (`> 1.0`) flattens the distribution so unlikely characters get sampled more often (more varied, but prone to spelling and grammar breakdowns).
+   Temperature divides the logits before softmax. Lower temperatures (`< 1.0`) make the model stick closely to its top guesses (cleaner but more repetitive), while higher temperatures (`> 1.0`) flatten the probabilities so rarer characters get picked more often (more variety, but spelling and grammar break down).
 3. **What is the biggest remaining limitation of this character-level Transformer?**
-   With a small context window (`BLOCK_SIZE = 64` characters) and `816,705` parameters, the model can capture local spelling, rhythm, and short phrases, but it cannot track long-range plot, character identity, or coherent meaning across multiple sentences.
+   With a 64-character context window (`BLOCK_SIZE = 64`) and `816,705` parameters, the model can handle local spelling, rhythm, and short phrases, but it can't keep track of a plot, who is speaking, or coherent meaning over multiple sentences.

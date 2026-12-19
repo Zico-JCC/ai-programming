@@ -191,3 +191,38 @@ PETRUCHI'`
    Attention is for **communication**—moving and mixing information *between* different positions in the sequence. The feed-forward layer is for **computation**—applying non-linear transformations (via ReLU) *within* each individual position so the model can process what it gathered from attention.
 3. **What is the purpose of residual connections?**
    Residual connections (`x = x + layer(x)`) add each sub-layer's update back onto its original input rather than replacing it. This lets each position preserve existing information across deep stacks and gives gradients a direct, unobstructed highway during backpropagation so deeper networks train reliably.
+
+---
+
+## Mission 07 · Bring It to Life
+
+### Checkpoint Evidence
+    Step    0 | train loss: 4.3329 | val loss: 4.3328
+    Step  500 | train loss: 2.2164 | val loss: 2.2327
+    Step 1000 | train loss: 1.9594 | val loss: 2.0247
+    Step 1500 | train loss: 1.8142 | val loss: 1.9258
+    Step 2000 | train loss: 1.7187 | val loss: 1.8575
+    Step 2500 | train loss: 1.6524 | val loss: 1.8158
+    Step 3000 | train loss: 1.6108 | val loss: 1.7712
+    Checkpoint saved to tiny_shakespeare_gpt.pt
+
+### Temperature Comparison
+* **Temperature `0.5` (Conservative):** Produced cleaner spelling, recognizable Shakespearean phrasing, and real names (`"the grace of"`, `"Romeo"`, `"the rest"`), though it leaned toward repetitive loops (`"of do the do"`, `"to for"`).
+* **Temperature `1.5` (Chaotic):** Flattened the probability distribution, introducing creative/invented words (`"nobalk'd"`, `"lapfiish"`, `"Twilt'durors"`), erratic capitalization (`"IfI"`, `"notHer"`), and sudden formatting shifts (`"TAUNTIO:"`).
+
+### Experiment (3-Stage Comparison)
+* **What I changed / tested:** Generated 200 characters from the same prompt (`"First Citizen:\n"`) and seed (`42`) across three models: (1) untrained random Transformer weights, (2) the trained Bigram model, and (3) the trained 4-layer Transformer (3,000 steps, temperature `0.8`).
+* **What I expected:** A clear jump in coherence at each stage—from pure noise, to local character pairs, to recognizable words and play-script structure.
+* **What actually happened:**
+  * **1. Random Transformer:** Pure uniform character noise (`dF3u C3aRnXbaDk'CnTmSFT'uaGmddXRaDnq3CkSbY...`).
+  * **2. Trained Bigram:** Learned spacing, line breaks, and common two-letter pairs (`asafete tis, te othut mod thand he`), but could not form multi-word phrases or consistent spelling.
+  * **3. Trained Transformer:** Produced recognizable English words, Shakespearean tone (`York`, `thee`, `resort`, `great`), capitalized verse lines, and punctuation at line endings (`I conse for any them of upon distrike,\nSeep is to her for of York lapt is be well,`).
+* **Interpretation:** Adding positional embeddings, multi-head causal self-attention, feed-forward layers, and residual connections dropped validation loss from `~2.45` (bigram ceiling) down to `1.7712`, enabling the model to track multi-character context and learn spelling, cadence, and script structure from scratch.
+
+### Comprehension Questions
+1. **Why do we track both training loss and validation loss during training?**
+   Training loss only measures how well the model fits the passages it is actively updating on. Tracking validation loss on held-out text shows whether the model is genuinely generalizing; if validation loss stops dropping or starts rising while training loss keeps falling, the model is overfitting.
+2. **How does temperature affect text generation?**
+   Temperature divides the raw logits before softmax. A low temperature (`< 1.0`) sharpens the distribution so the model heavily favors high-probability characters (safer, cleaner, more repetitive), while a high temperature (`> 1.0`) flattens the distribution so unlikely characters get sampled more often (more varied, but prone to spelling and grammar breakdowns).
+3. **What is the biggest remaining limitation of this character-level Transformer?**
+   With a small context window (`BLOCK_SIZE = 64` characters) and `816,705` parameters, the model can capture local spelling, rhythm, and short phrases, but it cannot track long-range plot, character identity, or coherent meaning across multiple sentences.

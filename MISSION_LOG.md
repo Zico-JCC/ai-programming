@@ -139,3 +139,28 @@ PETRUCHI'`
    Token embeddings give every occurrence of a character the exact same vector regardless of where it appears. Without positional embeddings, the model has no way to distinguish word order—sequences with the same characters in different orders ("was" vs. "saw", or "dog bites man" vs. "man bites dog") would look identical.
 3. **What does the lower-triangular matrix enforce?**
    It enforces causality: each position can only gather information from itself and earlier positions, while all future positions are zeroed out so the model cannot cheat by peeking at upcoming characters.
+
+---
+
+## Mission 05 · Teach It What Matters
+
+### Checkpoint Evidence
+    Output shape: torch.Size([2, 16, 32]) | Weights shape: torch.Size([2, 16, 16])
+    Upper-triangle weight sum (should be 0.0): 0.000000
+    (Heatmap rendered strictly lower-triangular, confirming no future leakage.)
+
+### Experiment
+* **What I changed / tested:** Temporarily removed the lower-triangular causal mask (`causal=False`) from the self-attention head and inspected the resulting attention heatmap and upper-triangle weight sum.
+* **What I expected:** The code would still run without shape errors, but attention weights would spread across the entire grid—including future positions above the diagonal.
+* **What actually happened:** The code ran cleanly, the heatmap filled across the entire 16x16 grid, and the upper-triangle weight sum jumped from `0.000000` to `7.3902`.
+* **Interpretation:** Removing the mask lets every token attend directly to future tokens—the exact answers it is supposed to predict. During training, a model with future leakage would achieve an artificially low loss by cheating, then fail completely during generation when future characters don't exist yet. This proves that a low loss alone does not validate a language-model setup.
+
+### Comprehension Questions
+1. **What are query, key, and value in one sentence each?**
+   * **Query:** A learned vector representing what the current position is looking for from other positions.
+   * **Key:** A learned vector representing what each source position contains so it can be matched against queries.
+   * **Value:** A learned vector carrying the actual information a source position contributes once it is selected by the attention weights.
+2. **Why do we scale the dot products by `head_size ** -0.5`?**
+   Dividing by the square root of the head size keeps the variance of the dot-product scores stable as the vectors get wider; without scaling, large scores push softmax into extreme saturation where gradients vanish and training becomes unstable.
+3. **Why must the mask be applied before softmax?**
+   Replacing future scores with `-inf` before softmax guarantees that `exp(-inf) = 0`, so forbidden future positions receive strictly zero weight and all remaining probability mass is normalized to sum to 1 across only the permitted past and current positions.
